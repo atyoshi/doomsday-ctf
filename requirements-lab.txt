@@ -1,0 +1,2 @@
+# Latest stable verified at build time; rebuild/rehearse before changing.
+volatility3==2.28.2

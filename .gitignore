@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+build/
+downloads/
+release/
+.env
+*.env
+*.raw
+*.dmp
+*.vmem
+*.iso
+the-tool-said-so-organizer.zip
+.DS_Store

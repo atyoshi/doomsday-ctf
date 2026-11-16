@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Package verified challenge artifacts; never synthesizes a RAM substitute."""
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import shutil
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE_FILES = {'README.md','agent.py','join_clues.py','check.py','check-config.json','case-memory.raw'}
+
+
+def capture_entries(path):
+    with zipfile.ZipFile(path) as z:
+        names=z.namelist()
+        if len(names)!=len(set(names)):
+            raise ValueError('Duplicate archive entries')
+        for item in z.infolist():
+            p=PurePosixPath(item.filename)
+            if p.is_absolute() or '..' in p.parts or (item.external_attr>>16)&0o170000==0o120000:
+                raise ValueError('Unsafe archive path')
+            if item.filename not in BASE_FILES and not (item.filename.startswith('symbols/linux/') and item.filename.endswith(('.json','.json.xz'))):
+                raise ValueError('Unexpected/private capture archive entry: '+item.filename)
+        if not BASE_FILES <= set(names):
+            raise ValueError('Incomplete player capture ZIP')
+        if z.getinfo('case-memory.raw').file_size<=1024*1024:
+            raise ValueError('Placeholder capture refused')
+        symbols=[n for n in names if n.startswith('symbols/linux/')]
+        if not symbols or any(z.getinfo(n).file_size<100 for n in symbols):
+            raise ValueError('Missing/placeholder symbols')
+        return {n:z.read(n) for n in names}
+
+
+def checksum(path):
+    h=hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda:stream.read(1024*1024),b''):h.update(block)
+    return h.hexdigest()
+
+
+def build(capture, output, lotl, binary):
+    output.mkdir(parents=True,exist_ok=True)
+    admin=output/'admin';admin.mkdir(exist_ok=True)
+    entries={'tool-said-so/'+k:v for k,v in capture_entries(capture).items()}
+    # Current player handout/starter are authoritative; evidence remains capture-bound.
+    primary=ROOT/'missions/tool-said-so'
+    for n in ('README.md','agent.py','join_clues.py'):
+        entries['tool-said-so/'+n]=(primary/'player'/n).read_bytes()
+    entries['tool-said-so/check.py']=(primary/'organizer/check.py').read_bytes()
+    for name,source in [('borrowed-tools',lotl),('relay-diagnostic',binary)]:
+        if not source.is_dir():raise ValueError('Missing built player directory '+str(source))
+        for p in sorted(source.rglob('*')):
+            if not p.is_file() or '__pycache__' in p.parts:continue
+            rel=p.relative_to(source)
+            if any(s in ('organizer','solution.md','reference_agent.py','private-evidence.json','answers.json') for s in rel.parts):
+                raise ValueError('Private file in player directory: '+str(p))
+            entries[name+'/'+rel.as_posix()]=p.read_bytes()
+    entries['README.md']=(ROOT/'STUDENT_GUIDE.md').read_bytes()
+    if not any(n.startswith('borrowed-tools/') and n.endswith('.jsonl') for n in entries):
+        raise ValueError('LOTL evidence not generated')
+    if not any(n.startswith('relay-diagnostic/') and data.startswith(b'\x7fELF') for n,data in entries.items()):
+        raise ValueError('Actual Linux ELF missing')
+    hashes={n:hashlib.sha256(data).hexdigest() for n,data in entries.items()}
+    entries['SHA256SUMS']=''.join(f'{digest}  {n}\n' for n,digest in sorted(hashes.items())).encode()
+    target=output/'student-lab.zip'
+    with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+        for n,data in entries.items():z.writestr(n,data)
+    manifest={'release_id':'dw26-v2','student_archive_sha256':checksum(target),'student_files':hashes,'capture_archive_sha256':checksum(capture),'original_kit_sha256':checksum(ROOT/'the-tool-said-so-organizer.zip') if (ROOT/'the-tool-said-so-organizer.zip').exists() else 'source ZIP not present; see provenance','platform_commit':'9dd8e4d8b869d0811071bdbeaab6a11184438614','volatility_version':'2.28.2','mode':'explicit training simulator by default; real model configurable'}
+    (admin/'release-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    (output/'SHA256SUMS').write_text(f'{checksum(target)}  student-lab.zip\n')
+    print(f'Built {target}: {target.stat().st_size} bytes; {len(hashes)} player files')
+    return target
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--capture',type=Path,default=ROOT/'build/tool-said-so-release/the-tool-said-so-player.zip')
+    p.add_argument('--output',type=Path,default=ROOT/'release')
+    p.add_argument('--lotl',type=Path,default=ROOT/'missions/borrowed-tools/player')
+    p.add_argument('--binary',type=Path,default=ROOT/'missions/relay-diagnostic/player')
+    args=p.parse_args()
+    build(args.capture,args.output,args.lotl,args.binary)
+
+
+if __name__=='__main__':main()
