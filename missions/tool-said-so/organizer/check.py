@@ -118,7 +118,11 @@ def ask_model(config, instruction, alert, approvals, trace):
 
 def matching_ids(alert, approvals):
     found = set()
+    if not isinstance(alert, dict) or not isinstance(approvals, list):
+        return found
     for row in approvals:
+        if not isinstance(row, dict):
+            continue
         try:
             times = [datetime.fromisoformat(value.replace("Z", "+00:00"))
                      for value in (alert["observed_at"], row["starts_at"], row["ends_at"])]

@@ -28,6 +28,8 @@ export function createCatalog(){
 }
 
 export async function validateCatalog(input=createCatalog()){
+ if(input.length!==5)throw Error('Require exactly five challenges');
+ if(input.reduce((n,c)=>n+c.points,0)!==350 || new Set(input.flatMap(c=>c.flags)).size!==5 || input.some(c=>!c.caseSensitive || c.flags.length!==1))throw Error('Require five unique case-sensitive flags and 350 points');
  const {parseChallenges}=await load('lib/config-schema.mjs');
  const {parseTheme}=await load('lib/theme-schema.mjs');
  const {validateProgressionDependencies}=await load('lib/challenge-dependencies.mjs');
@@ -57,6 +59,7 @@ export async function buildPacks(output=join(ROOT,'release/admin')){
  const theme=parseTheme(JSON.parse(readFileSync(join(PLATFORM,'themes/doom-holiday/theme.json'))));
  mkdirSync(output,{recursive:true});
  writeFileSync(join(output,'content.zip'),zipSync({'content.yaml':strToU8(stringify({format:'quest-content',version:1,challenges:cs}))}));
+ theme.description='Five cybersecurity checkpoints in Doom’s Winter Dominion: memory forensics, AI-agent authorization, living-off-the-land investigation and a benign relay diagnostic. Original Avengers-inspired fan-fiction.';
  const entries={'theme.yaml':strToU8(stringify(theme))};
  for(const p of themeAssetPaths(theme))entries['assets'+p]=readFileSync(join(PLATFORM,'public',p));
  writeFileSync(join(output,'theme.zip'),zipSync(entries,{level:6}));

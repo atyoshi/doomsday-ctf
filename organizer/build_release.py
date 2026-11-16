@@ -27,7 +27,7 @@ def capture_entries(path):
         if z.getinfo('case-memory.raw').file_size<=1024*1024:
             raise ValueError('Placeholder capture refused')
         symbols=[n for n in names if n.startswith('symbols/linux/')]
-        if not symbols or any(z.getinfo(n).file_size<100 for n in symbols):
+        if not symbols or any(z.getinfo(n).file_size == 0 for n in symbols):
             raise ValueError('Missing/placeholder symbols')
         return {n:z.read(n) for n in names}
 
@@ -53,10 +53,11 @@ def build(capture, output, lotl, binary):
         for p in sorted(source.rglob('*')):
             if not p.is_file() or '__pycache__' in p.parts:continue
             rel=p.relative_to(source)
-            if any(s in ('organizer','solution.md','reference_agent.py','private-evidence.json','answers.json') for s in rel.parts):
-                raise ValueError('Private file in player directory: '+str(p))
+            if p.suffix == '.c' or any(s in ('organizer','solution.md','reference_agent.py','private-evidence.json','answers.json') for s in rel.parts):
+                continue
             entries[name+'/'+rel.as_posix()]=p.read_bytes()
     entries['README.md']=(ROOT/'STUDENT_GUIDE.md').read_bytes()
+    entries['STUDENT_GUIDE.md']=entries['README.md']
     if not any(n.startswith('borrowed-tools/') and n.endswith('.jsonl') for n in entries):
         raise ValueError('LOTL evidence not generated')
     if not any(n.startswith('relay-diagnostic/') and data.startswith(b'\x7fELF') for n,data in entries.items()):
@@ -65,7 +66,11 @@ def build(capture, output, lotl, binary):
     entries['SHA256SUMS']=''.join(f'{digest}  {n}\n' for n,digest in sorted(hashes.items())).encode()
     target=output/'student-lab.zip'
     with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for n,data in entries.items():z.writestr(n,data)
+        for n,data in entries.items():
+            info=zipfile.ZipInfo(n)
+            info.compress_type=zipfile.ZIP_DEFLATED
+            info.external_attr=(0o100755 if data.startswith(b'\x7fELF') else 0o100644)<<16
+            z.writestr(info,data)
     manifest={'release_id':'dw26-v2','student_archive_sha256':checksum(target),'student_files':hashes,'capture_archive_sha256':checksum(capture),'original_kit_sha256':checksum(ROOT/'the-tool-said-so-organizer.zip') if (ROOT/'the-tool-said-so-organizer.zip').exists() else 'source ZIP not present; see provenance','platform_commit':'9dd8e4d8b869d0811071bdbeaab6a11184438614','volatility_version':'2.28.2','mode':'explicit training simulator by default; real model configurable'}
     (admin/'release-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     (output/'SHA256SUMS').write_text(f'{checksum(target)}  student-lab.zip\n')

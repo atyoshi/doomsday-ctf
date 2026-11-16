@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createCatalog} from './platform.mjs';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 
 export async function seedPlatform({base,username,password,studentUsername,studentPassword,adminDir=join(ROOT,'release/admin'),replace=false}){
@@ -20,8 +21,13 @@ export async function seedPlatform({base,username,password,studentUsername,stude
  const current=await request('/api/admin/challenges');
  const expected=JSON.parse(readFileSync(join(adminDir,'flags.private.json')));
  const actual=current.challenges||[];
- const same=actual.length===5&&actual.every(c=>c.flags?.[0]===expected[c.id]);
- if(!same){
+ const definitions=createCatalog();
+ const matches=(c)=>{
+  const wanted=definitions.find(row=>row.id===c.id);
+  return wanted && c.flags?.length===1 && c.flags[0]===expected[c.id] && c.caseSensitive===true && c.points===wanted.points && c.map===wanted.map && c.location?.x===wanted.location.x && c.location?.y===wanted.location.y && JSON.stringify(c.dependsOn||[])===JSON.stringify(wanted.dependsOn);
+ };
+ const same=actual.length===5&&actual.every(matches);
+ if(!same || replace){
   if((state.contentRevision||state.themeRevision)&&!replace)throw Error('Existing edited content: refusing replacement; back up and use --replace intentionally');
   const form=new FormData();
   form.set('themeRevision',String(state.themeRevision));form.set('contentRevision',String(state.contentRevision));
@@ -31,7 +37,7 @@ export async function seedPlatform({base,username,password,studentUsername,stude
   if(imported.needsDecision||imported.placement?.moved?.length||imported.placement?.excluded?.length)throw Error('Import requires unexpected relocation/decision');
  }
  const verify=await request('/api/admin/challenges');
- if(verify.challenges?.length!==5||!verify.challenges.every(c=>c.flags?.[0]===expected[c.id]&&c.caseSensitive))throw Error('Read-back differs from five-flag manifest');
+ if(verify.challenges?.length!==5||!verify.challenges.every(matches))throw Error('Read-back differs from five-flag manifest, placement or progression');
  const info=await request('/api/config');
  if(info.theme?.world?.maps?.length!==17)throw Error('Doom theme read-back failed');
  if(studentUsername&&studentPassword){
@@ -47,7 +53,9 @@ export async function seedPlatform({base,username,password,studentUsername,stude
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const args=process.argv.slice(2);const envIndex=args.indexOf('--env');
+ const args=process.argv.slice(2);
+ if(args.includes('--help')){console.log('ADMIN_USERNAME/PASSWORD and optional STUDENT_USERNAME/PASSWORD via --env PRIVATE_FILE; CTF_BASE_URL selects origin. node organizer/seed_platform.mjs --env FILE [--admin-dir DIR] [--replace]');process.exit(0);}
+ const envIndex=args.indexOf('--env');
  if(envIndex>=0)process.loadEnvFile(resolve(args[envIndex+1]));
  const base=process.env.CTF_BASE_URL||'http://127.0.0.1:3000';
  if(!process.env.ADMIN_USERNAME||!process.env.ADMIN_PASSWORD)throw Error('ADMIN_USERNAME and ADMIN_PASSWORD required; use --env with private credentials file');

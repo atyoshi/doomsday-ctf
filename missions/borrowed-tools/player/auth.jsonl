@@ -1,0 +1,2 @@
+{"account": "relay_maint", "event_id": "m-auth", "host": "office-relay", "result": "accepted", "session_id": "ssh-maint-17", "source_ip": "192.0.2.10", "timestamp": "2026-11-16T09:00:00Z"}
+{"account": "relay_guest", "event_id": "s-auth", "host": "office-relay", "result": "accepted", "session_id": "ssh-visitor-42", "source_ip": "192.0.2.77", "timestamp": "2026-11-16T11:00:00Z"}

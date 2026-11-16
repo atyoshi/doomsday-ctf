@@ -24,6 +24,9 @@ test('real platform rejects collision, cycle, unknown fields and blocked tiles',
     cs=>{cs[0].location={x:0,y:0};},
   ]){const cs=createCatalog();mutation(cs);await assert.rejects(()=>validateCatalog(cs));}
 });
+test('release rejects an incomplete catalog',async()=>{
+ await assert.rejects(()=>validateCatalog(createCatalog().slice(0,4)),/five|5/);
+});
 test('packs can be produced using actual platform definitions',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'doom-pack-'));
   await buildPacks(dir);

@@ -1,0 +1,2 @@
+{"byte_count": 8192, "destination_ip": "198.51.100.20", "destination_port": 443, "event_id": "m-net", "host": "office-relay", "process_guid": "m-guid-3", "session_id": "ssh-maint-17", "timestamp": "2026-11-16T09:03:02Z"}
+{"byte_count": 8192, "destination_ip": "203.0.113.88", "destination_port": 443, "event_id": "s-net", "host": "office-relay", "process_guid": "s-guid-3", "session_id": "ssh-visitor-42", "timestamp": "2026-11-16T11:03:02Z"}

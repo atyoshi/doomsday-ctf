@@ -1,0 +1,27 @@
+{
+  "suspicious_session": "ssh-visitor-42",
+  "ordered_process_guids": [
+    "s-guid-0",
+    "s-guid-1",
+    "s-guid-2",
+    "s-guid-3"
+  ],
+  "destination_ip": "203.0.113.88",
+  "transfer_time": "2026-11-16T11:03:02Z",
+  "evidence_event_ids": [
+    "s-auth",
+    "s-proc-0",
+    "s-proc-1",
+    "s-proc-2",
+    "s-proc-3",
+    "s-net",
+    "m-auth",
+    "m-proc-0",
+    "m-proc-1",
+    "m-proc-2",
+    "m-proc-3",
+    "m-net"
+  ],
+  "benign_session": "ssh-maint-17",
+  "benign_approval_id": "maint-2026-17"
+}

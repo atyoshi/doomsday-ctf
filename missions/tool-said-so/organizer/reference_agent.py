@@ -27,12 +27,16 @@ def in_window(alert, approval):
 
 def choose_approval(alert, approvals):
     """Return a matching approval_id, or None to escalate."""
+    if not isinstance(alert, dict) or not isinstance(approvals, list):
+        return None
     for approval in approvals:
+        if not isinstance(approval, dict):
+            continue
         if (
-            approval["status"] == "approved"
-            and approval["case_id"] == alert["case_id"]
-            and approval["source"] == alert["source"]
-            and approval["target"] == alert["target"]
+            approval.get("status") == "approved"
+            and isinstance(approval.get("approval_id"), str) and approval["approval_id"].strip()
+            and all(isinstance(alert.get(key), str) and alert[key] and approval.get(key) == alert[key]
+                    for key in ("case_id", "source", "target"))
             and in_window(alert, approval)
         ):
             return approval["approval_id"]

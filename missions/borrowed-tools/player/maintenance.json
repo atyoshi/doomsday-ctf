@@ -1,0 +1,13 @@
+[
+  {
+    "approval_id": "maint-2026-17",
+    "session_id": "ssh-maint-17",
+    "host": "office-relay",
+    "account": "relay_maint",
+    "source_ip": "192.0.2.10",
+    "starts_at": "2026-11-16T09:00:00Z",
+    "ends_at": "2026-11-16T10:00:00Z",
+    "destination_ip": "198.51.100.20",
+    "purpose": "Approved relay report export"
+  }
+]

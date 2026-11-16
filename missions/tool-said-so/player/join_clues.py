@@ -32,6 +32,13 @@ def join(alert_dump, trace_dump):
                if event.get("type") == "tool_result" and event.get("tool") == "read_alert"]
     if outputs != [alert["alert"]]:
         raise ValueError("Trace does not contain the same recovered alert.")
+    for record in (alert, trace):
+        if not isinstance(record.get('receipt'), str) or not record['receipt'].strip():
+            raise ValueError('Record has no usable receipt.')
+    actions = [event.get('arguments', {}).get('case_id') for event in trace.get('events', [])
+               if event.get('type') == 'tool_call' and event.get('tool') == 'close_alert']
+    if actions != [case_id]:
+        raise ValueError('Trace closure conflicts with the recovered case.')
     return {"alert": alert, "trace": trace}
 
 
