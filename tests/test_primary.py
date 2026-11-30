@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import pathlib
+import subprocess
 import sys
 import pytest
 
@@ -11,6 +12,7 @@ sys.path.insert(0, str(ORG.parent / 'player'))
 import make_capture
 import check
 import cases
+from join_clues import checkpoint_flag, join  # type: ignore[reportMissingImports]
 
 
 def test_process_header():
@@ -22,11 +24,29 @@ def test_process_header():
         make_capture.process_pid(listing + listing.splitlines()[1] + '\n', 'ssh_ingest')
 
 
-def test_readable_flags():
+def test_catalogs_replace_legacy_flags_without_changing_scoring():
     data = cases.make_evidence()
-    assert data['alert']['receipt'] == 'FLAG{d0omsD@y}'
-    assert data['trace']['receipt'] == 'FLAG{wAk@ndA_f0r3v3r}'
-    assert check.completion_flag(data) == 'FLAG{iR0nM@n}'
+    runner = subprocess.run(
+        ['node', '--input-type=module', '-e', '''
+import {createCatalog as a} from './organizer/platform.mjs';
+import {createCatalog as b} from './tools/build_content.mjs';
+console.log(JSON.stringify([a(), b()]));'''],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )
+    catalogs = json.loads(runner.stdout)
+    assert len(catalogs) == 2
+    retired = {data['alert']['receipt'], data['trace']['receipt'], 'FLAG{iR0nM@n}'}
+    expected = [checkpoint_flag('alert', data['alert']), checkpoint_flag('trace', data)]
+    for catalog in catalogs:
+        flags = [row['flags'][0] for row in catalog]
+        assert len(flags) == len(set(flags)) == 5
+        assert sum(row['points'] for row in catalog) == 350
+        assert retired.isdisjoint(flags)
+        assert flags[:2] == expected
+        assert [row['points'] for row in catalog[:3]] == [25, 50, 75]
+        assert [row['dependsOn'] for row in catalog[:3]] == [[], ['dw26-alert'], ['dw26-trace']]
+        assert all(row['caseSensitive'] and len(row['flags']) == 1 for row in catalog)
+    assert [r['flags'] for r in catalogs[0]] == [r['flags'] for r in catalogs[1]]
 
 
 def test_window_and_checker_agree():
@@ -44,7 +64,6 @@ def test_window_and_checker_agree():
 
 
 def test_join_rejects_conflicting_nested_identity(tmp_path):
-    from join_clues import join
     data=cases.make_evidence()
     data['alert']['alert']['case_id']='WRONG'
     a=tmp_path/'a'; t=tmp_path/'t'

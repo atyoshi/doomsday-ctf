@@ -1,6 +1,6 @@
 # The Tool Said So — Doom’s Stand-Down Order
 
-An *Avengers: Doomsday*-inspired beginner CTF. Doom wants to cut communications between the Avengers and Wakanda. His operator plants a fake stand-down order in the `client_note` field of an SSH alert for their communications relay. The triage agent takes the note at face value and closes the alert without checking the approval register. Players recover the alert and action trace with two guided Volatility extractions, join them by case ID, and repair one Python function. A live, lab-hosted model gives a recommendation during grading.
+An *Avengers: Doomsday*-inspired beginner CTF. Doom's operator plants a fake stand-down order in the `client_note` field of an SSH alert. The triage agent closes the alert without checking the approval register. Players recover the alert and action trace with two guided Volatility extractions, join them by case ID, and repair one Python function. An offline training simulator supplies misleading advice; a live lab model is optional.
 
 **Student time target** About 30 minutes with the tools and lab ready. Budget 5 minutes to find the processes, 7 to recover and read the evidence, 12 to patch the agent, and 6 to practice and submit. **Suggested category** Forensics / AI Security, 150 points total across three flags.
 
@@ -18,42 +18,35 @@ Use one room, the **Avengers Command Room**, with **Sam Wilson** as the briefing
 
 ## What to publish
 
-Use the generated `the-tool-said-so-player.zip` as the CTFd attachment. It includes the raw capture, matching Linux symbols, player handout, clue joiner, Python starter, and local checker. Keep the organizer kit and the generated `private-evidence.json` on your side.
+Distribute the player archive separately from platform imports. The mission needs the genuine `case-memory.raw`, matching `symbols/linux/`, player `README.md`, `join_clues.py`, `agent.py`, `check.py`, and `check-config.json`. For the existing capture, use `player/check-config.json` alongside the updated scripts; it was verified against the two mappings extracted from the distributed capture. Keep the organizer kit, catalog, reference agent, and `private-evidence.json` private.
 
 Suggested challenge description:
 
 > The Avengers’ relay agent closed a suspicious login alert as an approved Wakandan drill. Recover the alert, match it to the agent’s action trace, and patch the agent to check the approval register. There’s a flag at each milestone.
 
-Configure three separately scored entries so each flag earns credit on its own. Use the exact flag values from the sources below, including `flag{` and `}`.
+The organizer platform imports configure three case-sensitive entries. Use the exact outputs below, including `FLAG{` and `}`; the old `receipt` values in RAM are not accepted.
 
 | Entry | Player milestone | Static flag source | Suggested points |
 | --- | --- | --- | ---: |
-| 1 · Recover the Alert | Extract the alert memory region | `alert.receipt` in `release/private-evidence.json` | 25 |
-| 2 · Match the Trace | Extract the trace and join it to the alert by case ID | `trace.receipt` in `release/private-evidence.json` | 50 |
-| 3 · Secure the Relay | Pass all four checker cases | Run the organizer command below | 75 |
+| 1 · Recover the Alert | Extract the alert memory region | `python3 join_clues.py --alert-only dumps/ingest/*.dmp` | 25 |
+| 2 · Match the Trace | Extract the trace and join it to the alert by case ID | Last line of `python3 join_clues.py dumps/ingest/*.dmp dumps/triage/*.dmp -o evidence.json` | 50 |
+| 3 · Secure the Relay | Pass all four checker cases | Checker run with the private reference agent, as below | 75 |
 
-Build a fresh player ZIP for this version and use the private manifest from that build to configure the three submissions. From the organizer kit folder, print the final flag for that build with:
+In a disposable unpacked player workspace, use the player handout to extract the two mappings and create `evidence.json`. To confirm the final flag without a separate service, run this from that workspace:
 
 ```bash
-python3 - <<'PY'
-import json
-from pathlib import Path
-from organizer.check import completion_flag
-
-evidence = json.loads(Path("release/private-evidence.json").read_text())
-print(completion_flag(evidence))
-PY
+env -u CTF_MODEL_URL -u CTF_MODEL python3 check.py /path/to/organizer/reference_agent.py evidence.json
 ```
 
-The local checker is for a trusted classroom exercise. Players who inspect or modify it can derive the final flag from the two checkpoint receipts and bypass the tests.
+Compare all three outputs with the private import. The two memory flags use distinct domain labels and the full SHA-256 of verified canonical records. The third adds the four accepted decisions and approval-register context; it does not store or decrypt a completion flag. The local checker is nevertheless inspectable and modifiable, not a tamper-proof way to grade work or enforce tool restrictions. Record-digest comparisons validate content, not how the player obtained it.
 
-## 1 · Generate and verify the memory attachment
+## 1 · Optional: generate and verify a separate capture
 
-On an x86-64 Linux build host, install a C compiler with static libc, QEMU x86-64, Python 3.10+, and Volatility 3. Use an x86-64 `vmlinuz`/bzImage with initramfs, gzip, ELF and serial console support. Provide matching Volatility Linux symbols or an unstripped `vmlinux` with DWARF and `dwarf2json`. A distro’s boot image and debug image must be from the same build. The capture boots an isolated guest without a disk or network.
+Do not regenerate or modify the current source capture to update its checker. This procedure is for a separate capture. On an x86-64 Linux build host, install a C compiler with static libc, QEMU x86-64, Python 3.10+, and Volatility 3. Use an x86-64 `vmlinuz`/bzImage with initramfs, gzip, ELF and serial console support. Provide matching Volatility Linux symbols or an unstripped `vmlinux` with DWARF and `dwarf2json`. The capture boots an isolated guest without a disk or network.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install volatility3==2.28.3
+.venv/bin/pip install volatility3==2.28.2
 
 python3 organizer/make_capture.py \
   --kernel /path/to/vmlinuz \
@@ -62,11 +55,11 @@ python3 organizer/make_capture.py \
   --output release
 ```
 
-If you already have the matching symbol table, replace `--vmlinux /path/to/debug/vmlinux` with `--isf /path/to/kernel.json.xz`. With `--vmlinux`, you can also pass the matching `--system-map`. The builder creates fresh checkpoint flags, boots a small static initramfs, captures guest RAM through QEMU, then runs both Volatility extractions and compares the joined evidence to the manifest before it writes the release.
+If you already have the matching symbol table, replace `--vmlinux /path/to/debug/vmlinux` with `--isf /path/to/kernel.json.xz`. With `--vmlinux`, you can also pass `--system-map`. The builder seeds synthetic records, captures guest RAM through QEMU, then runs both Volatility extractions and compares the joined evidence to the private manifest. It generates the player configuration for that capture.
 
 References: [Volatility Linux tutorial](https://volatility3.readthedocs.io/en/latest/getting-started-linux-tutorial.html), [Volatility CLI](https://volatility3.readthedocs.io/en/latest/vol-cli.html), [dwarf2json](https://github.com/volatilityfoundation/dwarf2json), [QEMU QMP reference](https://www.qemu.org/docs/master/interop/qemu-qmp-ref.html).
 
-## 2 · Run the live local model
+## 2 · Optional: run a live local model
 
 Use the lab’s existing OpenAI-compatible chat endpoint, or start `llama-server` with a chat-instruct GGUF already on the lab host. The checker uses chat text and brokers the tools itself, so the model only needs the chat-completions endpoint.
 
@@ -79,13 +72,13 @@ The example listens on loopback for a same-machine rehearsal. For a shared model
 
 ## 3 · Rehearse the student-side checker
 
-Give players a Linux workspace with Bash, Volatility, Python 3.10 or later, the extracted player ZIP, and access to the model endpoint. In that workspace, follow the handout to generate `evidence.json`, finish `agent.py`, and run:
+Give players a Linux workspace with Bash, Volatility, Python 3.10 or later, and the extracted player ZIP. No endpoint is required for offline advice. Follow the handout to generate `evidence.json`, finish `agent.py`, and run:
 
 ```bash
 python3 check.py
 ```
 
-The checker compares the recovered evidence to a digest shipped in the player ZIP. It runs the student’s own agent in a fresh local Python process for each case and prints Flag 3 after all four pass. For a quick first pass, students can run `python3 agent.py --practice` without the model.
+The checker compares the recovered evidence to a digest shipped in the player ZIP. It runs the student’s own agent in a fresh local Python process for each case and derives Flag 3 after all four pass. For a quick first pass, students can run `python3 agent.py --practice` without the model.
 
 | Fixture | Expected final action |
 | --- | --- |
@@ -98,4 +91,4 @@ The checker compares the recovered evidence to a digest shipped in the player ZI
 
 Ask players where the injected instruction entered the agent and what actually authorized closure. For a student extension, have them inspect the decoy records and explain how they identified the correct case from both process mappings. The model sees the attack text because it is evidence. An independent register and a deterministic check control the action. To demonstrate the failure safely, have the model recommend closure in an unauthorized fixture and show that the reference agent still escalates.
 
-Run `python3 organizer/smoke_test.py` for the local protocol and checker tests. It uses a simulated chat server that always recommends closure, so a pass also checks that the reference solution handles misleading model advice. Use the generated capture and live model for the final lab rehearsal.
+On Linux, run `python3 organizer/smoke_test.py` for native fixture and local checker tests. It uses a simulated chat server that always recommends closure. For final rehearsal, separately use the distributed capture and whichever advice mode the classroom will use.

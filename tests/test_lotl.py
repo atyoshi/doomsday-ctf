@@ -9,6 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GEN = ROOT / 'missions/borrowed-tools/organizer/generate.py'
+GRADER = GEN.with_name('grade.py')
 
 
 def load(path):
@@ -27,6 +28,10 @@ class LotlTests(unittest.TestCase):
                          'process.jsonl', 'network.jsonl', 'maintenance.json'):
                 self.assertTrue((out / name).is_file(), name + ' absent from generated player directory')
             code = (out / 'check.py').read_text()
+            self.assertNotIn('FLAG{', code)
+            self.assertNotIn('EXPECTED', code)
+            self.assertFalse((out / 'grade.py').exists())
+            self.assertFalse((out / 'answers.private.json').exists())
             self.assertNotIn(answer['suspicious_session'], code)
             self.assertNotIn(answer['benign_approval_id'], code)
             path = out / 'answers.json'
@@ -34,11 +39,22 @@ class LotlTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(out / 'check.py'), '--answers', str(path)],
                                     cwd=out, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, 'FLAG{l@tv3r1a}\n')
+            self.assertIn('FLAG{l@tv3r1a}', result.stdout)
+            wrong = dict(answer, destination_ip='192.0.2.123')
+            path.write_text(json.dumps(wrong))
+            result = subprocess.run([sys.executable, str(out / 'check.py'), '--answers', str(path)],
+                                    cwd=out, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('FLAG{', result.stdout + result.stderr)
+            path.write_text(json.dumps(dict(answer, evidence_event_ids=['same'] * 12)))
+            result = subprocess.run([sys.executable, str(out / 'check.py'), '--answers', str(path)],
+                                    cwd=out, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('evidence_event_ids', result.stderr)
 
     def test_complete_worksheet_checker(self):
-        checker = ROOT / 'missions/borrowed-tools/player/check.py'
-        self.assertTrue(checker.exists(), 'Local worksheet checker missing')
+        checker = GEN.parent.parent / 'player/check.py'
+        self.assertTrue(checker.exists(), 'Player checker missing')
         with tempfile.TemporaryDirectory() as directory:
             out = pathlib.Path(directory)
             answer = load(GEN).generate(out)
@@ -49,7 +65,8 @@ class LotlTests(unittest.TestCase):
                                       cwd=out, text=True, capture_output=True)
             result = run(answer)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.strip(), 'FLAG{l@tv3r1a}')
+            self.assertIn('PASS', result.stdout)
+            self.assertIn('FLAG{l@tv3r1a}', result.stdout)
             equivalent = dict(answer, transfer_time='2026-11-16T12:03:02+01:00')
             self.assertEqual(run(equivalent).returncode, 0)
             for field in answer:
@@ -57,7 +74,6 @@ class LotlTests(unittest.TestCase):
                 bad[field] = [] if isinstance(answer[field], list) else 'incorrect'
                 result = run(bad)
                 self.assertNotEqual(result.returncode, 0, field)
-                self.assertIn(field, result.stderr)
                 self.assertNotIn('FLAG{', result.stdout + result.stderr)
                 self.assertNotIn(str(answer[field]), result.stderr)
             for citations in (answer['evidence_event_ids'] + [answer['evidence_event_ids'][0]],

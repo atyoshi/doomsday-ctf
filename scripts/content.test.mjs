@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCatalog, validateCatalog, buildPacks } from '../organizer/platform.mjs';
+import { createCatalog, validateCatalog, buildPacks, PLATFORM } from '../organizer/platform.mjs';
+import { createCatalog as createToolCatalog, buildPacks as buildToolPacks } from '../tools/build_content.mjs';
+import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +29,28 @@ test('real platform rejects collision, cycle, unknown fields and blocked tiles',
 test('release rejects an incomplete catalog',async()=>{
  await assert.rejects(()=>validateCatalog(createCatalog().slice(0,4)),/five|5/);
 });
+test('tool-generated content preserves student paths and checker instructions', async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'doom-tool-pack-'));
+  const catalog=createToolCatalog();
+  await buildToolPacks(PLATFORM,dir);
+  const require=createRequire(join(PLATFORM,'package.json'));
+  const {unzipSync,strFromU8}=require('fflate');
+  const {parse}=require('yaml');
+  const archive=unzipSync(readFileSync(join(dir,'doom-content.zip')));
+  const generated=parse(strFromU8(archive['content.yaml'])).challenges;
+  assert.equal(generated.length,5);
+  for(const cs of [catalog,generated]){
+    const byId=Object.fromEntries(cs.map(c=>[c.id,c]));
+    assert.deepEqual(cs.map(({id,object})=>({id,object})),createCatalog().map(({id,object})=>({id,object})));
+    assert.match(byId['dw26-alert'].text, /`tool-said-so\/README\.md`/);
+    assert.match(byId['dw26-lotl'].text, /`borrowed-tools\/README\.md`/);
+    assert.match(byId['dw26-diagnostic'].text, /`relay-diagnostic\/README\.md`/);
+    assert.match(byId['dw26-lotl'].text, /python3 check\.py --answers answers\.json/);
+    assert.match(byId['dw26-lotl'].text, /validate your evidence and reveal the flag/);
+    assert.ok(cs.every(c=>!/~\/doomsday|\/home\/student\/doomsday|doomsday-player|offline grading|only checks format/i.test(c.text)));
+  }
+});
+
 test('packs can be produced using actual platform definitions',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'doom-pack-'));
   await buildPacks(dir);

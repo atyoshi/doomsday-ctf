@@ -4,6 +4,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 import select
 from pathlib import Path
 import signal
@@ -15,8 +16,8 @@ from threading import Thread
 from zipfile import ZipFile
 
 from cases import make_evidence
-from check import completion_flag
 from make_capture import HERE, elf_to_raw, initramfs, join, write_player_zip
+from join_clues import checkpoint_flag  # type: ignore[reportMissingImports]
 
 
 class ModelStub(BaseHTTPRequestHandler):
@@ -49,9 +50,6 @@ def verify_grader(work, evidence, model_port):
             "case-memory.raw", "symbols/linux/lab-kernel.json.xz", "README.md",
             "agent.py", "join_clues.py", "check.py", "check-config.json",
         }
-        config = archive.read("check-config.json")
-        for flag in (evidence["alert"]["receipt"], evidence["trace"]["receipt"], completion_flag(evidence)):
-            assert flag.encode() not in config
         archive.extractall(player)
     expected = player / "evidence.json"
     expected.write_text(json.dumps(evidence, indent=2))
@@ -69,7 +67,16 @@ def verify_grader(work, evidence, model_port):
 
     reference = HERE / "reference_agent.py"
     passed = run()
-    assert passed.returncode == 0 and passed.stdout.strip() == completion_flag(evidence), passed.stderr
+    relay_flag = passed.stdout.strip()
+    assert passed.returncode == 0 and re.fullmatch(r"FLAG\{[0-9a-f]{64}\}", relay_flag), passed.stderr
+    forbidden = [
+        *(evidence[part]["receipt"] for part in ("alert", "trace")),
+        checkpoint_flag("alert", evidence["alert"]), checkpoint_flag("trace", evidence), relay_flag,
+    ]
+    with ZipFile(bundle) as archive:
+        for name in ("README.md", "agent.py", "join_clues.py", "check.py", "check-config.json"):
+            member = archive.read(name)
+            assert not any(flag.encode() in member for flag in forbidden), name
     requests = ModelStub.requests.copy()
     assert len(requests) == 4
     assert requests[0]["historical_trace"] == evidence["trace"]

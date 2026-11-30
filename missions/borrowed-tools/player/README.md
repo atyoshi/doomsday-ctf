@@ -9,7 +9,7 @@ any destination.** No network, root access, extra packages, or services needed.
 
 ## Your evidence
 
-Work in this directory on your Debian 12 desktop. Files are JSON Lines (one
+Work in this directory on your Linux desktop. Files are JSON Lines (one
 object per line), except `maintenance.json`, which is a JSON array:
 
 - `auth.jsonl`: successful SSH sessions, source IPs, account and host.
@@ -72,20 +72,19 @@ in this exercise is grounds to investigate, not proof of a real-world attacker.
    The complete citation set ties both workflows to logins and transfers.
    Missing, duplicate or unrelated citations fail. The approval is cited
    separately by its ID. Do not add fields or paste explanatory prose into JSON.
-6. Submit locally:
+6. Check your investigation locally:
 
    ```bash
    python3 check.py --answers answers.json
    ```
 
-   Incorrect fields are named without their correct values. Revise and rerun.
-   Only a complete correct worksheet prints the single Part 4 flag; submit it
-   to **Borrowed Tools** in CTF-RPG. There are no intermediate scored flags.
+   The checker validates all seven fields. If it rejects your answers, revisit
+   the evidence and try again. On success it reveals a flag.
+7. Submit that flag to the Borrowed Tools challenge in CTF-RPG for 100 points.
 
 ## Free hints
 
 - Begin with a session's auth event; a later identical PID belongs to a different
   session. Prefer GUIDs when joining process and network evidence.
 - An approved source and account must still agree with the host and time window.
-- The checker is intentionally inspectable and offline. This is a trusted
-  classroom investigation, not an anti-cheat or remote-grading system.
+- The local checker works offline; use CTF-RPG to submit the revealed flag.

@@ -2,7 +2,7 @@
 """Build and actually execute Part 5 using Linux amd64, natively or Docker.
 
 No host installs. Docker uses an ordinary ephemeral Debian 12 build container.
-PRIVATE verification records contain the decoded message; never publish them.
+PRIVATE verification records document the build; never publish them.
 """
 import argparse
 import hashlib
@@ -92,8 +92,8 @@ def build(output, backend='auto'):
         raise RuntimeError('Full plaintext unexpectedly present in player binary')
     if '.debug_info' in sections or ' decode_message' not in symbols:
         raise RuntimeError('Required decode_message symbol missing or forbidden debug source present')
-    if stdout.encode() != generator.FLAG + b'\n':
-        raise RuntimeError('Actual execution did not produce the exact approved message')
+    if stdout != 'Relay diagnostic ready. Inspect the binary to recover the message.\n':
+        raise RuntimeError('Normal diagnostic execution did not report only its status')
     report = dict(backend=backend, sha256=hashlib.sha256(data).hexdigest(), bytes=len(data),
                   stdout=stdout, returncode=0, symbol_present=True, plaintext_absent=True,
                   compile_command=command, compiler=compiler, os_release=system, image_id=image_id)

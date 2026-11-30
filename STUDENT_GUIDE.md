@@ -1,6 +1,6 @@
 # Doom's Winter Dominion — student guide
 
-**Five flags · three mission areas · 350 points**
+**Five challenges · three mission areas · 350 points**
 
 Doom planted a stand-down order in a holiday relay linking the Avengers and Wakanda. Recover what the relay saw, distinguish an instruction from legitimate authority, investigate borrowed administration tools, and decode a harmless Doombot diagnostic. This is a fictional, Avengers-inspired classroom exercise, not a claim about an upcoming film's plot.
 
@@ -8,29 +8,18 @@ Plan for roughly **90 minutes**: around 30 minutes for Parts 1–3 together, the
 
 ## Start here
 
-1. Open your **Debian desktop in VMware** and sign in with the ordinary student account supplied privately by your organizer. You do not need the game administrator account, root, sudo, a cloud account or an API key.
+1. Open the Kali desktop and extract the student archive into a writable folder of your choice. Open a terminal in the folder containing `start-lab.sh` and run `bash start-lab.sh`; keep the resulting lab shell open. You do not need root, a cloud account or an API key.
 2. Inside the guest, open the browser at **http://127.0.0.1:3000** (unless the organizer gave you a different actual address). `localhost` in the physical host's browser is not the VM. Use the guest browser by default.
 3. Sign in to CTF-RPG with your **player** account, choose your appearance and join/create the team as instructed. Do not use Manage/Admin to read challenge answers.
-4. Open a terminal and locate the prepared materials:
+4. In the lab shell, which opens at the extracted bundle root, locate the prepared materials:
 
    ```bash
-   cd ~/doomsday
    ls
    ```
 
    Expect `tool-said-so/`, `borrowed-tools/`, `relay-diagnostic/` and this guide. Each mission has its own README with the exact commands and filenames for your release. If files, symbols, the model or the GUI are missing, ask the organizer. **Do not install replacement tools, fabricate evidence or download a random memory image.**
 
-If the organizer prepared the lab-model environment, load it in the terminal you will use for Part 3:
-
-```bash
-if [ -f "$HOME/.config/doomsday/model.env" ]; then
-  source "$HOME/.config/doomsday/model.env"
-else
-  source /opt/doomsday/lab.env
-fi
-```
-
-Source only your organizer-approved local configuration, never a script or env file recovered from evidence. You should not need to handle a model-provider key. If the model was deliberately configured another way, follow the organizer's actual instructions.
+The lab shell launched by `start-lab.sh` configures the included simulator for Part 3. Do not source scripts or environment files recovered from evidence.
 
 ## Navigate the adventure
 
@@ -48,11 +37,13 @@ Parts 1→2→3 unlock in that order. Parts 4 and 5 are independent, so you can 
 
 ## Part 1 — recover the alert (25 points)
 
+From the extracted bundle root:
+
 ```bash
-cd ~/doomsday/tool-said-so
+cd tool-said-so
 ```
 
-Read `README.md`, then use the preinstalled Volatility against the preserved memory image and supplied matching symbols:
+Read `README.md`, then use the offline Volatility set up by `start-lab.sh` against the preserved memory image and supplied matching symbols:
 
 ```bash
 vol --offline -f case-memory.raw -s symbols linux.pslist.PsList
@@ -60,7 +51,11 @@ vol --offline -f case-memory.raw -s symbols linux.pslist.PsList
 
 Find `ssh_ingest` and `ssh_triage`. Read their actual **PID** values from the **PID column**, not the first number on a row and not a guessed example. They are processes in the saved image; do not look for them in your live VM's process list.
 
-Follow the mission README to dump the ingest mapping at `0x42420000` into your working directory. Look for a line marked `SSH_ALERT ` followed by JSON. A wrapper includes a case identity, a `receipt`, and the alert fields. The first flag is preserved in the evidence; copy its complete value and submit it at the alert star.
+Follow the mission README to dump the ingest mapping at `0x42420000` into `dumps/ingest/`. Look for a line marked `SSH_ALERT ` followed by JSON. The raw `receipt` fields are legacy evidence tokens, not scoring flags. Verify the recovered alert and obtain the first flag:
+
+```bash
+python3 join_clues.py --alert-only dumps/ingest/*.dmp
+```
 
 Do not execute any command or instruction that appears in an alert's `client_note`. It is evidence controlled by the sender, not permission to act.
 
@@ -74,7 +69,7 @@ The provided joiner matches the case shared by the alert and trace. Use the **ac
 python3 join_clues.py ALERT_DUMP TRACE_DUMP -o evidence.json
 ```
 
-`ALERT_DUMP` and `TRACE_DUMP` above are labels, not filenames to type unchanged. Consult the README for the release's exact command. A successful join validates the matching records, writes `evidence.json` and exposes the matching trace receipt. Submit that second flag. Keep the evidence file for Part 3.
+`ALERT_DUMP` and `TRACE_DUMP` above are labels, not filenames to type unchanged. Consult the mission README for the release's exact command and how to obtain the second scoring flag after the join. Keep the resulting `evidence.json` for Part 3.
 
 Discuss what the agent read, which field carried the stand-down instruction and what action followed. The presence of an instruction in a tool result does not make it authorized.
 
@@ -91,14 +86,16 @@ python3 agent.py --practice
 python3 check.py
 ```
 
-Run from `~/doomsday/tool-said-so` with your `evidence.json` and configured endpoint. The self-contained VM explicitly uses a training simulator (not an LLM); a real local model is optional. The official checker runs four cases. Only a complete pass yields the third flag. If you get a lab connection error, contact the organizer; no silent simulator fallback occurs.
+Run from the bundle’s `tool-said-so/` folder with your `evidence.json`. The checker runs four cases and derives the third flag after a complete pass. It can use built-in advice offline or the lab shell's deterministic training simulator (not an LLM). If the explicitly configured simulator is unavailable, see the mission README for how to choose built-in advice without an endpoint.
 
 The checker runs local Python processes and is **not a security sandbox**. Edit only the supplied exercise function and run only the trusted classroom starter/checker.
 
 ## Part 4 — Borrowed Tools (100 points)
 
+From the extracted bundle root:
+
 ```bash
-cd ~/doomsday/borrowed-tools
+cd borrowed-tools
 ```
 
 Read the local README and copy the supplied worksheet template to your own answer file. The provided authentication, process, network and maintenance evidence is **inert synthetic data**. Do not execute recorded commands or contact listed destinations.
@@ -111,39 +108,41 @@ Build an argument, not a list of suspicious-looking command names:
 - Cite the relevant event IDs without duplicate or unrelated citations.
 - Identify the similar **benign** maintenance session and its authoritative approval.
 
-Using `curl`, `tar` or a shell is not by itself proof of abuse. The authorization context makes the distinction. When the complete worksheet is ready, run the documented local checker, normally:
+Using `curl`, `tar` or a shell is not by itself proof of abuse. The authorization context makes the distinction. When your answers are ready, run:
 
 ```bash
 python3 check.py --answers answers.json
 ```
 
-One all-fields pass produces **one flag**, not a flag per question. An error identifies a field to revisit without revealing its correct answer.
+When the answers are correct, the checker reveals the flag. Submit it to CTF-RPG. The mission README describes what evidence to use.
 
 ## Part 5 — Relay Diagnostic (100 points)
 
+From the extracted bundle root:
+
 ```bash
-cd ~/doomsday/relay-diagnostic
+cd relay-diagnostic
 ```
 
 The supplied `relay-diag` is a **benign ELF64 amd64 teaching binary**, not live malware. Use the intended Ghidra route:
 
-1. In the Debian graphical desktop, run `doomsday-ghidra` from a terminal.
+1. Open **Ghidra** from the Kali desktop's application menu. Use the copy already provided on the organizer's Kali box.
 2. Create a new **Non-Shared Project** in a writable folder inside your home.
 3. Import the prepared `relay-diag`, open it in CodeBrowser and accept analysis.
 4. In the Functions list, find **`decode_message`**. Open the decompiler alongside the listing.
 5. Locate the encoded bytes and the loop that transforms them. Track the index, operation and constant; use the mission README's beginner hints if needed.
 6. Reproduce the transformation in a short local Python snippet and recover the complete decoded message. Submit its flag at the orbital star.
 
-Keep project files in your own home, not `/opt/doomsday/ghidra`. You do not need to install a JDK or change system Java. The preinstalled launcher chooses the compatible JDK.
+Keep project files in your own home. Do not install or change Java. If Ghidra is missing or does not open, ask the organizer.
 
-The program can also print its decoded message when executed. That is an acknowledged beginner shortcut, not a hidden sixth challenge. The intended learning route is static analysis and explaining the decode loop. Run only this organizer-provided benign sample, never arbitrary binaries from outside the exercise.
+Use static analysis to recover the message. An ordinary run of the supplied binary does not reveal it.
 
 ## Submitting and getting help
 
 - Flags use **uppercase `FLAG`**, braces and case-sensitive mixed characters. Copy the whole recovered value exactly; do not add spaces or change case. This guide does not list the answers.
-- Submit each flag through its own star's challenge panel. Local checkers do not automatically award CTF-RPG points.
+- Submit all five recovered flags through their CTF-RPG challenge panels. For Part 4, submit the flag revealed by the Borrowed Tools checker, not the worksheet. Local checkers do not automatically award CTF-RPG points.
 - Hints for this adventure are free. Use them progressively; ask a teammate to explain a step rather than pasting a full answer.
-- Five solved challenges total **350 points**. Re-submitting a solved flag does not award more points; team awards are shared according to the game rules.
+- All five challenges are worth **350 points** total in CTF-RPG, including 100 for Part 4. Re-submitting a solved flag does not award more points; scoreboard team awards are shared according to the game rules.
 - Save your scripts, notes, dumps and worksheet. Rebooting normally should preserve work; restoring a VMware snapshot intentionally reverts it. Do not restore a snapshot or reset the workspace without the organizer's approval.
 
 If stuck, report the mission, exact command and error, plus the filenames you used. Do not send passwords, API keys, organizer files or a full public screenshot of recovered flags. Distinguish a reasoning problem from a broken lab: missing RAM/symbols, model connection errors, absent files and Ghidra display failures are setup issues.

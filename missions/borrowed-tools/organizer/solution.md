@@ -1,6 +1,6 @@
 # PRIVATE — Part 4 solution and regeneration
 
-Never include this directory in player materials. Exact completion value:
+Never include this directory in player materials. The CTF-RPG flag is
 `FLAG{l@tv3r1a}`. No other flags belong in this mission.
 
 From repository root:
@@ -9,18 +9,16 @@ From repository root:
 python3 missions/borrowed-tools/organizer/generate.py \
   --output missions/borrowed-tools/player \
   --solution missions/borrowed-tools/organizer/answers.private.json
-python3 missions/borrowed-tools/player/check.py \
-  --answers missions/borrowed-tools/organizer/answers.private.json
+python3 missions/borrowed-tools/player/check.py --answers missions/borrowed-tools/organizer/answers.private.json
 ```
 
-The generator's single fixture supplies logs, the private expected worksheet,
-and canonical SHA-256 field commitments embedded in the checker. A generated
-student directory also includes the README and blank answer template. The full
-reference worksheet stays here, not in the player checker. Commitments avoid
-handing out a literal answer table; they are not an anti-cheat mechanism. Time
-commitments normalize aware timestamps to UTC, and citation commitments sort
-unique event IDs. It never runs recorded commands. The JSON worksheet beside
-this document is the exact complete solution.
+The generator supplies the logs and private expected worksheet. The player
+checker validates the complete worksheet and reveals the flag on success; students
+submit it to CTF-RPG. Time comparison normalizes aware timestamps to UTC, and
+citation comparison ignores order but rejects duplicates. It reads submitted JSON
+as data and never executes recorded commands. This local checker is for trusted
+classrooms, not tamper-resistant grading; the reward encoding is not a security
+boundary. If the evidence or answers change, update and test the checker too.
 
 - Suspicious session: `ssh-visitor-42`, account `relay_guest`, source `192.0.2.77`.
 - Host: `office-relay`. Login `s-auth` at 11:00 UTC lacks an approval.

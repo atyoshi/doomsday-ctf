@@ -12,23 +12,22 @@ def transform(data):
 
 def generate(path):
     values = ', '.join('0x%02x' % value for value in transform(FLAG))
-    content = '''/* Harmless relay diagnostic: stdout only, no arguments required. */
+    content = '''/* Harmless relay diagnostic: runtime status only; decode offline. */
 #include <stddef.h>
 #include <stdio.h>
 
 static const unsigned char encoded_message[] = { ENCODED };
 
-void decode_message(void) {
-    char message[sizeof(encoded_message) + 1];
+/* Retained in the ELF for static analysis; not called at runtime. */
+void decode_message(char *message) {
     for (size_t index = 0; index < sizeof(encoded_message); ++index) {
         message[index] = (char)(encoded_message[index] ^ ((0x5A + index) & 0xFF));
     }
     message[sizeof(encoded_message)] = '\\0';
-    puts(message);
 }
 
 int main(void) {
-    decode_message();
+    puts("Relay diagnostic ready. Inspect the binary to recover the message.");
     return 0;
 }
 '''.replace('ENCODED', values)

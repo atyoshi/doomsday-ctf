@@ -45,21 +45,31 @@ def build(capture, output, lotl, binary):
     entries={'tool-said-so/'+k:v for k,v in capture_entries(capture).items()}
     # Current player handout/starter are authoritative; evidence remains capture-bound.
     primary=ROOT/'missions/tool-said-so'
-    for n in ('README.md','agent.py','join_clues.py'):
+    for n in ('README.md','agent.py','join_clues.py','check-config.json'):
         entries['tool-said-so/'+n]=(primary/'player'/n).read_bytes()
     entries['tool-said-so/check.py']=(primary/'organizer/check.py').read_bytes()
-    for name,source in [('borrowed-tools',lotl),('relay-diagnostic',binary)]:
-        if not source.is_dir():raise ValueError('Missing built player directory '+str(source))
-        for p in sorted(source.rglob('*')):
-            if not p.is_file() or '__pycache__' in p.parts:continue
-            rel=p.relative_to(source)
-            if p.suffix == '.c' or any(s in ('organizer','solution.md','reference_agent.py','private-evidence.json','answers.json') for s in rel.parts):
-                continue
-            entries[name+'/'+rel.as_posix()]=p.read_bytes()
+    lotl_player=ROOT/'missions/borrowed-tools/player'
+    for n in ('README.md','check.py','answers.template.json'):
+        entries['borrowed-tools/'+n]=(lotl_player/n).read_bytes()
+    for n in ('auth.jsonl','process.jsonl','network.jsonl','maintenance.json'):
+        entries['borrowed-tools/'+n]=(lotl/n).read_bytes()
+    if not binary.is_dir():raise ValueError('Missing built player directory '+str(binary))
+    for p in sorted(binary.rglob('*')):
+        if not p.is_file() or '__pycache__' in p.parts:continue
+        rel=p.relative_to(binary)
+        if p.suffix == '.c' or any(s in ('organizer','solution.md','reference_agent.py','private-evidence.json','answers.json') for s in rel.parts):
+            continue
+        entries['relay-diagnostic/'+rel.as_posix()]=p.read_bytes()
     entries['README.md']=(ROOT/'STUDENT_GUIDE.md').read_bytes()
     entries['STUDENT_GUIDE.md']=entries['README.md']
-    if not any(n.startswith('borrowed-tools/') and n.endswith('.jsonl') for n in entries):
-        raise ValueError('LOTL evidence not generated')
+    entries['START-HERE.md']=(ROOT/'scripts/START-HERE.md').read_bytes()
+    entries['start-lab.sh']=(ROOT/'scripts/start-lab.sh').read_bytes()
+    entries['lab/simulator.py']=(ROOT/'lab/simulator.py').read_bytes()
+    wheels=sorted((ROOT/'downloads/toolchain/wheels').glob('*.whl'))
+    if not any(p.name.startswith('volatility3-2.28.2-') for p in wheels) or not any(p.name.startswith('pefile-') for p in wheels):
+        raise ValueError('Missing offline Volatility wheelhouse in downloads/toolchain/wheels')
+    for wheel in wheels:
+        entries['tools/wheels/'+wheel.name]=wheel.read_bytes()
     if not any(n.startswith('relay-diagnostic/') and data.startswith(b'\x7fELF') for n,data in entries.items()):
         raise ValueError('Actual Linux ELF missing')
     hashes={n:hashlib.sha256(data).hexdigest() for n,data in entries.items()}

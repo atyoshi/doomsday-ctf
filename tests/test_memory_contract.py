@@ -21,14 +21,11 @@ import cases
 import check
 
 class MemoryContract(unittest.TestCase):
-    def test_exact_flags(self):
+    def test_config_matches_evidence_records_not_flag_hashes(self):
         evidence = cases.make_evidence()
-        self.assertEqual(evidence['alert']['receipt'], 'FLAG{d0omsD@y}')
-        self.assertEqual(evidence['trace']['receipt'], 'FLAG{wAk@ndA_f0r3v3r}')
-        self.assertEqual(check.completion_flag(evidence), 'FLAG{iR0nM@n}')
-        expected = json.dumps(evidence, sort_keys=True, separators=(',', ':'))
-        from hashlib import sha256
-        self.assertEqual(check.evidence_digest(evidence), sha256(expected.encode()).hexdigest())
+        settings = json.loads((PLAYER/'check-config.json').read_text())
+        self.assertEqual(settings, {'alert_sha256': check.evidence_digest(evidence['alert']),
+                                    'evidence_sha256': check.evidence_digest(evidence)})
 
 if __name__ == '__main__':
     unittest.main()

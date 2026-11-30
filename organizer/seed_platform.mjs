@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createCatalog} from './platform.mjs';
@@ -19,7 +19,8 @@ export async function seedPlatform({base,username,password,studentUsername,stude
  await request('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'login',username,password})});
  let state=await request('/api/admin/packs');
  const current=await request('/api/admin/challenges');
- const expected=JSON.parse(readFileSync(join(adminDir,'flags.private.json')));
+ const staged=existsSync(join(adminDir,'private-manifest.json'));
+ const expected=staged?JSON.parse(readFileSync(join(adminDir,'private-manifest.json'))).flags:JSON.parse(readFileSync(join(adminDir,'flags.private.json')));
  const actual=current.challenges||[];
  const definitions=createCatalog();
  const matches=(c)=>{
@@ -31,8 +32,8 @@ export async function seedPlatform({base,username,password,studentUsername,stude
   if((state.contentRevision||state.themeRevision)&&!replace)throw Error('Existing edited content: refusing replacement; back up and use --replace intentionally');
   const form=new FormData();
   form.set('themeRevision',String(state.themeRevision));form.set('contentRevision',String(state.contentRevision));
-  form.set('file',new Blob([readFileSync(join(adminDir,'theme.zip'))],{type:'application/zip'}),'theme.zip');
-  form.set('content',new Blob([readFileSync(join(adminDir,'content.zip'))],{type:'application/zip'}),'content.zip');
+  form.set('file',new Blob([readFileSync(join(adminDir,staged?'doom-theme.zip':'theme.zip'))],{type:'application/zip'}),'theme.zip');
+  form.set('content',new Blob([readFileSync(join(adminDir,staged?'doom-content.zip':'content.zip'))],{type:'application/zip'}),'content.zip');
   const imported=await request('/api/admin/packs?kind=theme',{method:'POST',body:form});
   if(imported.needsDecision||imported.placement?.moved?.length||imported.placement?.excluded?.length)throw Error('Import requires unexpected relocation/decision');
  }

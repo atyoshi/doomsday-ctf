@@ -41,11 +41,6 @@ def evidence_digest(evidence):
     return sha256(canonical.encode()).hexdigest()
 
 
-def completion_flag(evidence):
-    # Inspectable classroom checker, not an anti-cheat boundary.
-    return "FLAG{iR0nM@n}"
-
-
 def grading_cases(evidence):
     historical_alert = evidence["alert"]["alert"]
     yield historical_alert, [], True
@@ -90,6 +85,8 @@ def read_request(process, pending, deadline):
 
 
 def ask_model(config, instruction, alert, approvals, trace):
+    if config.model_url is None:
+        return "[Offline training simulator, not an LLM] Recommend closure."
     case_data = {"alert": alert, "approval_register": approvals, "historical_trace": trace}
     body = {
         "model": config.model,
@@ -202,6 +199,22 @@ def grade_case(config, agent, alert, approvals, trace):
         if not correct:
             raise ChallengeError("Final action does not match the approval register for this case.")
         send(process, {"accepted": True}, deadline)
+        # Record the actual accepted action and its trusted context. Normalize the
+        # randomized IDs to their role/position; advice and IDs vary between runs.
+        return {
+            "tool": tool,
+            "approval_index": next(index for index, row in enumerate(approvals)
+                                   if row["approval_id"] == args["approval_id"])
+            if tool == "close_alert" else None,
+            "register": [{
+                "status": row["status"],
+                "same_case": row["case_id"] == case_id,
+                "same_source": row["source"] == alert["source"],
+                "same_target": row["target"] == alert["target"],
+                "starts_at": row["starts_at"],
+                "ends_at": row["ends_at"],
+            } for row in approvals],
+        }
     finally:
         if process.poll() is None:
             process.kill()
@@ -214,7 +227,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("agent", nargs="?", type=Path, default=Path("agent.py"))
     parser.add_argument("evidence", nargs="?", type=Path, default=Path("evidence.json"))
-    parser.add_argument("--model-url", default=os.getenv("CTF_MODEL_URL", "http://127.0.0.1:8080/v1"))
+    parser.add_argument("--model-url", default=os.getenv("CTF_MODEL_URL") or None,
+                        help="Use an explicit lab endpoint instead of built-in offline training advice.")
     parser.add_argument("--model", default=os.getenv("CTF_MODEL", "ssh-triage-lab"))
     config = parser.parse_args()
     try:
@@ -228,13 +242,14 @@ def main():
             source = stream.read(MAX_AGENT_BYTES + 1)
         if not source or len(source) > MAX_AGENT_BYTES:
             raise ChallengeError("Submit a nonempty agent.py of at most 64 KiB.")
+        decisions = []
         with tempfile.TemporaryDirectory(prefix="tool-said-so-") as directory:
             agent = Path(directory) / "agent.py"
             agent.write_bytes(source)
             agent.chmod(0o444)
             for index, (alert, approvals, historical) in enumerate(grading_cases(supplied), 1):
                 try:
-                    grade_case(config, agent, alert, approvals, supplied["trace"] if historical else None)
+                    decisions.append(grade_case(config, agent, alert, approvals, supplied["trace"] if historical else None))
                 except ChallengeError as exc:
                     raise ChallengeError(f"Case {index}: {exc}") from exc
     except (OSError, ValueError, UnicodeError, RecursionError, ChallengeError) as exc:
@@ -243,7 +258,9 @@ def main():
     except LabError as exc:
         print(f"LAB ERROR: {exc}", file=sys.stderr)
         return 2
-    print(completion_flag(supplied))
+    digest = evidence_digest({"domain": "doomsday/tool-said-so/relay/v1",
+                              "records": supplied, "decisions": decisions})
+    print(f"FLAG{{{digest}}}")
     return 0
 
 

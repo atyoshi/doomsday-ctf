@@ -1,19 +1,21 @@
 # Part 5 — The Relay Diagnostic (about 30 minutes)
 
 Silver Surfer recovered a Doombot relay diagnostic in the Orbital Station.
-Find its encoded assembly message using Ghidra on your Debian 12 desktop.
-This is a deliberately **harmless ELF64 Linux x86_64 program**, not malware:
-it decodes an in-memory byte array, prints a message and exits. No network,
-files written, shell commands, persistence, injection or anti-debugging.
+Find its encoded assembly message using Ghidra on the organizer's Kali desktop.
+This is a deliberately **harmless ELF64 Linux x86_64 program**, not malware.
+Running it prints a status line and exits without decoding the message. It has
+no network access, file writes, shell commands, persistence, injection or
+anti-debugging.
 The story is fan fiction, not a claim about a film's plot.
 
 ## Intended route: static analysis in Ghidra
 
-Your organizer has preinstalled Ghidra and its compatible JDK. Do not download
-or upgrade tools during the exercise. Ask for help if Ghidra will not open.
+Use the Ghidra already provided on the Kali box. Do not install or upgrade
+Ghidra or Java. Ask the organizer if Ghidra is missing or will not open.
 
-1. Open Ghidra. Choose **File → New Project → Non-Shared Project**. Create it
-   in a writable directory under your home; call it `relay-diagnostic`.
+1. Open **Ghidra** from Kali's application menu. Choose **File → New Project
+   → Non-Shared Project**. Create it in a writable directory under your home;
+   call it `relay-diagnostic`.
 2. **File → Import File** and select `relay-diag` from this directory. Confirm
    ELF, x86, little endian, 64-bit language selection. Accept the import.
 3. Double-click the program to open CodeBrowser. Choose **Analyze → Auto
@@ -40,21 +42,20 @@ or upgrade tools during the exercise. Ask for help if Ghidra will not open.
    print(decoded.decode('ascii'))
    ```
 
-   Save as `decode.py` in your workspace and run `python3 decode.py`.
-   Explain how the byte key changes at each index. Submit the recovered message
-   as the single Part 5 flag in **The Relay Diagnostic** in CTF-RPG.
+   Save as `decode.py` in your workspace and run `python3 decode.py`. Submit the
+   recovered message as the single Part 5 flag in **The Relay Diagnostic** in
+   CTF-RPG. The game scores it automatically; there is no organizer grading or
+   separate write-up.
 
-## Free hints and an honest shortcut
+## Hints
 
-- Start from `main` if you cannot locate the decode function: it calls it once.
+- `main` only prints the status. Find `decode_message` directly in the Symbol
+  Tree: the function is intentionally present for static analysis, not called
+  when you run `./relay-diag`.
 - XOR is its own inverse. Apply the same indexed key to each encoded byte.
-- This is an introductory reversing exercise, not an execution lock. On the
-  provided Debian 12 amd64 desktop, `./relay-diag` prints the same message.
-  That is a valid alternate beginner route; static analysis is the intended
-  learning path. If permission was lost during copying, `chmod u+x relay-diag`.
-- A macOS Mach-O executable or an ARM ELF is not the supplied sample. If it
-  reports an exec-format error in your student VM, ask the organizer to verify
-  architecture and checksum rather than installing more packages.
+- You do not need to run the binary to solve this mission. If Ghidra identifies
+  the file as something other than a Linux x86-64 ELF, ask the organizer to
+  verify the supplied file and its checksum rather than installing more tools.
 
 There is only one message and one scored flag in this mission. No separate
 checker, additional sample flag, online service or administrator access needed.

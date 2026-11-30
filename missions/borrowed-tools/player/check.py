@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""One inspectable, local classroom checker; no network or command execution."""
+"""Validate the evidence worksheet and reveal the CTF-RPG flag on success."""
 import argparse
 import hashlib
+import hmac
 from datetime import datetime, timezone
+from ipaddress import ip_address
 import json
 from pathlib import Path
 import sys
 
-# Populated from the evidence fixture by the private organizer generator.
-EXPECTED = {'suspicious_session': 'bff44b283a783d03bd22171c4d629055a72bb83810f665ed756cd31ff756b247', 'ordered_process_guids': '0ceb4277af6d8f494d1a364a49ccb34f4115247009c858226cc89473b3532817', 'destination_ip': '692c33e1d1991647fc6540f2bde6cab660460082dde976015cfc16b4a0e42cd8', 'transfer_time': '71b859df23ec66fd89a4986ef483865c0b10d0735aa6bfdb1db2df74fcada2d5', 'evidence_event_ids': '5d8fb772c563a93135f4ac6fed64387d81e4f7ee29d94e6c9df07eebd3386c7c', 'benign_session': '705b5761f5f3222166876be5617158944d53a42b48af277ed09d483edf536153', 'benign_approval_id': 'bbfe8690b6a6bad60357a32c378b55ba07ecdda013e5b0b3e79fa125fbdb2a49'}  # GENERATED_WORKSHEET
+FIELDS = ('suspicious_session', 'ordered_process_guids', 'destination_ip',
+          'transfer_time', 'evidence_event_ids', 'benign_session', 'benign_approval_id')
 
 
 def utc(value):
@@ -20,38 +22,34 @@ def utc(value):
     return result.astimezone(timezone.utc)
 
 
-def fingerprint(field, value):
-    """Canonical field commitment, not an anti-cheat boundary."""
+def normalize(field, value):
     if field == 'transfer_time':
-        value = utc(value).isoformat()
-    elif field in ('ordered_process_guids', 'evidence_event_ids'):
-        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-            raise ValueError('expected identifiers')
-        if field == 'evidence_event_ids':
-            if len(value) != len(set(value)):
-                raise ValueError('duplicate citations')
-            value = sorted(value)
-    elif not isinstance(value, str):
-        raise ValueError('expected text')
-    return hashlib.sha256(json.dumps(value, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+        return utc(value).isoformat()
+    if field in ('ordered_process_guids', 'evidence_event_ids'):
+        count = 4 if field == 'ordered_process_guids' else 12
+        if (not isinstance(value, list) or len(value) != count
+                or not all(isinstance(v, str) and v.strip() for v in value)
+                or len(set(value)) != count):
+            raise ValueError(f'expected {count} distinct nonblank identifiers')
+        return sorted(value) if field == 'evidence_event_ids' else value
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('expected nonblank text')
+    if field == 'destination_ip':
+        ip_address(value)
+    return value
 
 
 def validate(answers):
     if not isinstance(answers, dict):
         return ['worksheet: expected a JSON object']
     errors = []
-    if set(answers) - set(EXPECTED):
+    if set(answers) - set(FIELDS):
         errors.append('worksheet: unexpected fields')
-    for field, expected in EXPECTED.items():
-        actual = answers.get(field)
+    for field in FIELDS:
         try:
-            valid = fingerprint(field, actual) == expected
-        except (ValueError, TypeError, OverflowError):
-            valid = False
-        if not valid:
-            errors.append(field + ': incorrect or missing')
-    if not EXPECTED:
-        errors.append('worksheet: checker has not been generated; ask the organizer')
+            normalize(field, answers.get(field))
+        except (ValueError, OverflowError) as exc:
+            errors.append(f'{field}: {exc}')
     return errors
 
 
@@ -68,7 +66,16 @@ def main():
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
-    print('FLAG{l@tv3r1a}')
+    normalized = {field: normalize(field, answers[field]) for field in FIELDS}
+    encoded = json.dumps(normalized, sort_keys=True, separators=(',', ':')).encode()
+    key = hashlib.sha256(encoded).digest()
+    if not hmac.compare_digest(hashlib.sha256(key).hexdigest(),
+                               '9fa2598322b72d6af9a7b38f843d1f6a76be76c6f71b8f2067f34a4026fd0dc9'):
+        print('Worksheet incorrect; revisit your evidence correlations.', file=sys.stderr)
+        return 1
+    reward = bytes.fromhex('7a24d5111c388d869c041e4c7c54')
+    print('PASS: submit this flag to CTF-RPG: ' +
+          bytes(a ^ b for a, b in zip(reward, key)).decode('ascii'))
     return 0
 
 

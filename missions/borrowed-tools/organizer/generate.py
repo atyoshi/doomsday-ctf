@@ -2,7 +2,6 @@
 """Create inert, fictional evidence. Never execute the recorded argv arrays."""
 import argparse
 import json
-import runpy
 from pathlib import Path
 
 
@@ -57,16 +56,10 @@ def generate(output):
     for name in ('auth', 'process', 'network'):
         (output / (name + '.jsonl')).write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in data[name]))
     (output / 'maintenance.json').write_text(json.dumps(data['maintenance'], indent=2) + '\n')
-    template = Path(__file__).resolve().parents[1] / 'player' / 'check.py'
-    checker = template.read_text().splitlines()
-    fingerprint = runpy.run_path(str(template))['fingerprint']
-    commitments = {field: fingerprint(field, value) for field, value in expected.items()}
-    checker = ["EXPECTED = " + repr(commitments) + "  # GENERATED_WORKSHEET"
-               if line.startswith('EXPECTED = ') else line for line in checker]
-    for name in ('README.md', 'answers.template.json'):
-        content = template.with_name(name).read_bytes()
-        (output / name).write_bytes(content)
-    (output / 'check.py').write_text('\n'.join(checker) + '\n')
+    player = Path(__file__).resolve().parents[1] / 'player'
+    if output.resolve() != player:
+        for name in ('README.md', 'answers.template.json', 'check.py'):
+            (output / name).write_bytes((player / name).read_bytes())
     return expected
 
 

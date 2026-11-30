@@ -217,7 +217,10 @@ def write_player_zip(path, raw, isf, evidence):
         for name in ("README.md", "agent.py", "join_clues.py"):
             bundle.write(PLAYER / name, name)
         bundle.write(HERE / "check.py", "check.py")
-        bundle.writestr("check-config.json", json.dumps({"evidence_sha256": evidence_digest(evidence)}) + "\n")
+        bundle.writestr("check-config.json", json.dumps({
+            "alert_sha256": evidence_digest(evidence["alert"]),
+            "evidence_sha256": evidence_digest(evidence),
+        }) + "\n")
 
 
 def main():

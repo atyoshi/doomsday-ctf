@@ -5,8 +5,9 @@ import {resolve} from 'node:path';
 import {createCatalog} from '../organizer/platform.mjs';
 import {seedPlatform} from '../organizer/seed_platform.mjs';
 const envIndex=process.argv.indexOf('--env');if(envIndex>=0)process.loadEnvFile(resolve(process.argv[envIndex+1]));
+const adminIndex=process.argv.indexOf('--admin-dir');
 const base=process.env.CTF_BASE_URL||'http://127.0.0.1:3037';
-const options={base,username:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD,studentUsername:process.env.STUDENT_USERNAME,studentPassword:process.env.STUDENT_PASSWORD};
+const options={base,username:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD,studentUsername:process.env.STUDENT_USERNAME,studentPassword:process.env.STUDENT_PASSWORD,...(adminIndex>=0?{adminDir:resolve(process.argv[adminIndex+1])}:{})};
 await seedPlatform(options);
 await seedPlatform({...options,studentUsername:'teammate'});
 function client(){let cookie='';return async(path,body)=>{
